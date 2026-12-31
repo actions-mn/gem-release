@@ -8,7 +8,7 @@ Setup extra flavors that aren't come with default `metanorma` installation, like
 ...
 - run: gem build some.gemspec
 
-- uses: actions-mn/gem-release@main
+- uses: actions-mn/gem-release@v1
   with:
     api-key: ${{ secrets.RUBYGEMS_API_KEY }}
 ```
@@ -17,7 +17,7 @@ Or
 
 ```yml
 ...
-- uses: actions-mn/gem-release@main
+- uses: actions-mn/gem-release@v1
   with:
     api-key: ${{ secrets.RUBYGEMS_API_KEY }}
     release-command: |
@@ -28,9 +28,9 @@ Or
 Or
 
 ```yml
-- uses: actions-mn/gem-release@main
+- uses: actions-mn/gem-release@v1
   with:
-    github-pakages-token: ${{ secrets.PAT_TOKEN }}
+    bearer-token: ${{ secrets.PAT_TOKEN }}
     release-command: |
       bundle exec rake build
       gem push --key github --host https://rubygems.pkg.github.com/metanorma pkg/*.gem

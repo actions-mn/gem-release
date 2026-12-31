@@ -10,7 +10,7 @@ inputs:
     required: false
     default: rubygems_api_key
   gem-file:
-    description: 'Path to .gem file'
+    description: 'Path to .gem file (shell glob patterns allowed)'
     required: false
     default: '*.gem'
   api-key:
@@ -31,32 +31,57 @@ runs:
   using: "composite"
   steps:
   - shell: bash
+    env:
+      API_KEY: ${{ inputs.api-key }}
+      BEARER_TOKEN: ${{ inputs.bearer-token }}
     run: |
       # validation
-      if [ "${{ inputs.api-key }}"  = "" -a "${{ inputs.bearer-token }}"  = "" ]; then
+      if [ -z "$API_KEY" ] && [ -z "$BEARER_TOKEN" ]; then
         echo "Any of api-key or bearer-token must be provided"
         exit 1
       fi
-      if [ "${{ inputs.api-key }}" != "" -a "${{ inputs.bearer-token }}" != "" ]; then
+      if [ -n "$API_KEY" ] && [ -n "$BEARER_TOKEN" ]; then
         echo "Both api-key and bearer-token cannot be used together"
         exit 1
       fi
 
   - shell: bash
+    env:
+      API_KEY: ${{ inputs.api-key }}
+      BEARER_TOKEN: ${{ inputs.bearer-token }}
+      GEM_KEY: ${{ inputs.key }}
     run: |
       mkdir -p ~/.gem
-      envsubst << 'EOF' > ~/.gem/credentials
-      ---
-      :${{ inputs.key }}: ${{ inputs.bearer-token && format('Bearer {0}', inputs.bearer-token) || inputs.api-key }}
-      EOF
+      if [ -n "$BEARER_TOKEN" ]; then
+        credential="Bearer $BEARER_TOKEN"
+      else
+        credential="$API_KEY"
+      fi
+      printf -- '---\n:%s: %s\n' "$GEM_KEY" "$credential" > ~/.gem/credentials
       chmod 0600 ~/.gem/credentials
 
   - shell: bash
+    env:
+      RELEASE_COMMAND: ${{ inputs.release-command }}
+      GEM_KEY: ${{ inputs.key }}
+      GEM_HOST: ${{ inputs.host }}
+      GEM_FILE: ${{ inputs.gem-file }}
     run: |
-      if [ '${{ inputs.release-command }}' != "" ]; then
-        ${{ inputs.release-command }}
-      elif [ "${{ inputs.bearer-token }}" != "" ]; then
-        gem push --key ${{ inputs.key }} --host ${{ inputs.host }} ${{ inputs.gem-file }}
-      else
-        gem push ${{ inputs.gem-file }}
+      if [ -n "$RELEASE_COMMAND" ]; then
+        eval "$RELEASE_COMMAND"
+        exit 0
       fi
+
+      shopt -s nullglob
+      gem_files=()
+      read -r -a patterns <<< "$GEM_FILE"
+      for pattern in "${patterns[@]}"; do
+        for file in $pattern; do
+          gem_files+=("$file")
+        done
+      done
+      if [ "${#gem_files[@]}" -eq 0 ]; then
+        echo "No gem files matched: $GEM_FILE" >&2
+        exit 1
+      fi
+      gem push --key "$GEM_KEY" --host "$GEM_HOST" "${gem_files[@]}"
