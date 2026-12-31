@@ -37,6 +37,22 @@ jobs:
       if: steps.test.outcome == 'success'
       run: exit 1
 
+  test-no-key-nor-token-provided:
+    name: Test neither api-key nor token provided
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v3
+
+    - id: test
+      continue-on-error: true
+      uses: ./
+      with:
+        release-command: echo "dryrun gem push ..."
+
+    - name: action should fail
+      if: steps.test.outcome == 'success'
+      run: exit 1
+
   test-api-key-success:
     name: Test api-key
     runs-on: ubuntu-latest
@@ -54,19 +70,72 @@ jobs:
       if: steps.test.outcome != 'success'
       run: exit 1
 
+  test-api-key-push:
+    name: Test api-key push forwards key and host
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v3
+
+    - name: Stub gem command
+      shell: bash
+      run: |
+        mkdir -p "$RUNNER_TEMP/fakebin"
+        cat > "$RUNNER_TEMP/fakebin/gem" <<'EOF'
+        #!/usr/bin/env bash
+        printf '%s\n' "$*" > "$RUNNER_TEMP/gem-args"
+        cp ~/.gem/credentials "$RUNNER_TEMP/gem-credentials"
+        EOF
+        chmod +x "$RUNNER_TEMP/fakebin/gem"
+        echo "$RUNNER_TEMP/fakebin" >> "$GITHUB_PATH"
+        touch test-artifact.gem
+
+    - name: Run action
+      uses: ./
+      with:
+        api-key: some-api-key
+        key: custom_key
+        host: https://gems.example.com
+        gem-file: 'test-artifact.gem'
+
+    - name: Verify api-key path
+      shell: bash
+      run: |
+        cat "$RUNNER_TEMP/gem-credentials"
+        cat "$RUNNER_TEMP/gem-args"
+        grep -Fx ':custom_key: some-api-key' "$RUNNER_TEMP/gem-credentials"
+        grep -Fx 'push --key custom_key --host https://gems.example.com test-artifact.gem' "$RUNNER_TEMP/gem-args"
+
   test-bearer-token-success:
     name: Test bearer-token
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v3
 
-    - id: test
-      continue-on-error: true
+    - name: Stub gem command
+      shell: bash
+      run: |
+        mkdir -p "$RUNNER_TEMP/fakebin"
+        cat > "$RUNNER_TEMP/fakebin/gem" <<'EOF'
+        #!/usr/bin/env bash
+        printf '%s\n' "$*" > "$RUNNER_TEMP/gem-args"
+        cp ~/.gem/credentials "$RUNNER_TEMP/gem-credentials"
+        EOF
+        chmod +x "$RUNNER_TEMP/fakebin/gem"
+        echo "$RUNNER_TEMP/fakebin" >> "$GITHUB_PATH"
+        touch test-artifact.gem
+
+    - name: Run action
       uses: ./
       with:
-        api-key: some-api-key
-        release-command: echo "dryrun gem push ..."
+        bearer-token: some-bearer-token
+        key: custom_key
+        host: https://gems.example.com
+        gem-file: '*.gem'
 
-    - name: action should not fail
-      if: steps.test.outcome != 'success'
-      run: exit 1
+    - name: Verify bearer-token path
+      shell: bash
+      run: |
+        cat "$RUNNER_TEMP/gem-credentials"
+        cat "$RUNNER_TEMP/gem-args"
+        grep -Fx ':custom_key: Bearer some-bearer-token' "$RUNNER_TEMP/gem-credentials"
+        grep -Fx 'push --key custom_key --host https://gems.example.com test-artifact.gem' "$RUNNER_TEMP/gem-args"
