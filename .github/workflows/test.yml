@@ -41,7 +41,7 @@ jobs:
     name: Test neither api-key nor token provided
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v3
+    - uses: actions/checkout@v7
 
     - id: test
       continue-on-error: true
@@ -74,7 +74,7 @@ jobs:
     name: Test api-key push forwards key and host
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v3
+    - uses: actions/checkout@v7
 
     - name: Stub gem command
       shell: bash
