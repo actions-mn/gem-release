@@ -1,0 +1,26 @@
+name: Update Main Version
+
+on:
+  workflow_dispatch:
+    inputs:
+      major_version:
+        description: 'The major version tag to update (only v1 is supported)'
+        required: true
+        type: choice
+        default: v1
+        options:
+          - v1
+      target:
+        description: 'The tag or reference to point v1 to'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  tag:
+    uses: actions-mn/shared/.github/workflows/update-major-version.yml@main
+    with:
+      major_version: ${{ inputs.major_version }}
+      target: ${{ inputs.target }}
