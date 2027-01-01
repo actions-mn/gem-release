@@ -1,5 +1,9 @@
 name: 'gem-release'
 description: 'Composite action to simplify gem release'
+author: 'actions-mn'
+branding:
+  icon: 'tag'
+  color: 'blue'
 inputs:
   host:
     description: 'host to upload gems'
